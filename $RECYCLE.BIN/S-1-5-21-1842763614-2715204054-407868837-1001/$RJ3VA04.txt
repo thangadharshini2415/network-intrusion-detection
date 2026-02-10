@@ -1,0 +1,2 @@
+conda activate pydharsh ------> activate conda environment
+code .    ----> open vs code
