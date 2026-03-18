@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Vulnerability Detection</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div id="particles-js"></div>
+    
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="radar-spinner"></div>
+        <div class="scanning-text">ANALYZING NETWORK TRAFFIC...</div>
+    </div>
+
+    <header class="main-header d-flex align-items-center mb-4">
+        <div class="container d-flex align-items-center justify-content-center">
+            <div class="logo-area me-3">
+                <i class="bi bi-shield-lock-fill text-white fs-1"></i>
+            </div>
+            <h2 class="mb-0">CyberSentinel <span class="fs-4 text-white opacity-50 fw-light mx-2">|</span> <span class="title-highlight">AI Network Guardian</span></h2>
+        </div>
+    </header>
+
+    <nav class="container mb-4 text-center">
+        <a href="/" class="btn btn-primary me-2 fw-bold"><i class="bi bi-search"></i> Scanner</a>
+        <a href="/dashboard" class="btn btn-outline-primary fw-bold bg-white"><i class="bi bi-graph-up"></i> Dashboard</a>
+    </nav>
+
+    <div class="main-container container mb-5">
+        <div class="row w-100 justify-content-center">
+            <div class="col-lg-10">
+                <div class="card main-card shadow-sm border-0">
+                    <div class="card-body text-center">
+                        <h4 class="fw-bold">Enter Network Parameters:</h4>
+                    </div>
+
+                    <div class="card-body pt-0">
+                        <form id="predictionForm" onsubmit="handlePrediction(event)">
+                            <div class="row g-4 mb-4 text-start">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Connection Duration:</label>
+                                    <input type="number" class="form-control custom-input" name="duration" placeholder="in seconds" value="0" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Service Type:</label>
+                                    <select class="form-select custom-input" name="service" required>
+                                        <option value="" disabled>Select Service &darr;</option>
+                                        <option value="http" selected>HTTP</option>
+                                        <option value="ftp">FTP</option>
+                                        <option value="ftp_data">FTP Data</option>
+                                        <option value="smtp">SMTP</option>
+                                        <option value="private">Private</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Protocol Type:</label>
+                                    <select class="form-select custom-input" name="protocol_type" required>
+                                        <option value="" disabled>Select Protocol &darr;</option>
+                                        <option value="tcp" selected>TCP</option>
+                                        <option value="udp">UDP</option>
+                                        <option value="icmp">ICMP</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Destination Bytes:</label>
+                                    <input type="number" class="form-control custom-input" name="dst_bytes" placeholder="Bytes" value="0" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Source Bytes:</label>
+                                    <input type="number" class="form-control custom-input" name="src_bytes" placeholder="Bytes" value="0" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-secondary">Failed Login Attempts:</label>
+                                    <input type="number" class="form-control custom-input" name="num_failed_logins" placeholder="Count" value="0" required>
+                                </div>
+                            </div>
+                            <div class="text-center mt-3">
+                                <button type="submit" class="btn btn-primary px-5 fw-bold custom-btn">Analyze Traffic</button>
+                            </div>
+                        </form>
+
+                        <hr class="my-3 opacity-10">
+
+                        <div id="resultContainer" class="d-none">
+                            <h5 class="fw-bold text-secondary mb-2" style="font-size: 1rem;">Detection Result:</h5>
+                            <div id="resultContent"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+
+    <script>
+        // Init Particles
+        if (document.getElementById('particles-js')) {
+            particlesJS('particles-js', {
+              "particles": {
+                "number": { "value": 80, "density": { "enable": true, "value_area": 800 } },
+                "color": { "value": "#4361ee" },
+                "shape": { "type": "circle" },
+                "opacity": { "value": 0.5 },
+                "size": { "value": 3, "random": true },
+                "line_linked": { "enable": true, "distance": 150, "color": "#4361ee", "opacity": 0.4, "width": 1 },
+                "move": { "enable": true, "speed": 2, "out_mode": "out" }
+              }
+            });
+        }
+
+        // Handle AJAX Prediction Form
+        function handlePrediction(event) {
+            event.preventDefault();
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.add('active');
+            document.getElementById('resultContainer').classList.add('d-none');
+            
+            const formData = new FormData(event.target);
+            const data = Object.fromEntries(formData.entries());
+            
+            // Fake networking latency for effect
+            setTimeout(() => {
+                fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(result => {
+                    overlay.classList.remove('active');
+                    renderResult(result);
+                })
+                .catch(err => {
+                    overlay.classList.remove('active');
+                    alert("Error predicting data. Check console.");
+                    console.error(err);
+                });
+            }, 1200);
+        }
+
+        function renderResult(result) {
+            const container = document.getElementById('resultContainer');
+            const content = document.getElementById('resultContent');
+            container.classList.remove('d-none');
+            
+            if (result.prediction === 'normal') {
+                content.innerHTML = `
+                <div class="alert custom-alert-success d-flex align-items-center">
+                    <i class="bi bi-shield-check-fill me-3 text-success fs-1"></i>
+                    <div>
+                        <h3 class="fw-bold text-success mb-0">SAFE TRAFFIC DETECTED</h3>
+                        <p class="mb-0 text-muted">No threats found. System is secure.</p>
+                    </div>
+                </div>`;
+            } else {
+                const details = result.attack_details || {};
+                
+                // Convert Severity manually to colors
+                let badgeClass = 'badge-severe-low';
+                if(details.severity === 'Medium') badgeClass = 'badge-severe-medium';
+                if(details.severity === 'High') badgeClass = 'badge-severe-high';
+                
+                content.innerHTML = `
+                <div class="alert custom-alert-danger d-flex flex-column align-items-center">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="icon-box me-3">
+                            <i class="bi bi-exclamation-triangle-fill text-danger fs-1"></i>
+                        </div>
+                        <div>
+                            <h3 class="fw-bold text-danger mb-0">VULNERABLE TRAFFIC DETECTED!</h3>
+                            <p class="mb-0 fw-bold text-dark">Possible Threat: ${result.prediction.toUpperCase()} Attack</p>
+                        </div>
+                    </div>
+                    
+                    <div class="card w-100 text-start border-0 shadow-sm mt-3" style="background: #f8fafc; border-radius: 12px;">
+                        <div class="card-header border-0 fs-5 pb-0" style="background: transparent;">
+                            <i class="bi bi-info-circle text-primary"></i> <span class="fw-bold text-dark">Attack Details & Mitigation</span>
+                        </div>
+                        <div class="card-body pt-3">
+                            <p class="mb-3"><strong class="attack-detail-label fs-6 me-2">NAME:</strong> <span class="text-dark">${details.name}</span></p>
+                            <p class="mb-3 d-flex align-items-center"><strong class="attack-detail-label fs-6 me-2">SEVERITY:</strong> 
+                                <span class="badge ${badgeClass} fs-6 py-1 px-3 ms-1 rounded-pill fw-bold">${details.severity}</span>
+                            </p>
+                            <div class="p-3 mb-3" style="background: #ffffff; border-radius: 8px; border-left: 4px solid #3b82f6;">
+                                <strong class="attack-detail-label fs-6 d-block mb-1">DESCRIPTION:</strong> 
+                                <span class="text-dark" style="font-size: 0.95rem;">${details.description}</span>
+                            </div>
+                            <div class="p-3" style="background: #ffffff; border-radius: 8px; border-left: 4px solid #10b981;">
+                                <strong class="attack-detail-label fs-6 d-block mb-1">PREVENTION:</strong> 
+                                <span class="text-dark" style="font-size: 0.95rem;">${details.prevention}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+                
+                // Show Alert if High
+                if (details.severity === 'High') {
+                    // Optional sound context handling
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    oscillator.type = 'square';
+                    oscillator.frequency.value = 400; // value in hertz
+                    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    oscillator.start();
+                    setTimeout(() => oscillator.stop(), 300);
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'CRITICAL ALERT!',
+                        text: '⚠️ High severity ' + details.name + ' attack detected!',
+                        confirmButtonText: 'Acknowledge Threat',
+                        confirmButtonColor: '#d33',
+                        background: '#fff',
+                        color: '#000',
+                        backdrop: `rgba(255,0,0,0.15) left top no-repeat`
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>
